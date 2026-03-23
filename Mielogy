@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warung Mielogy</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #fff7ed;
+      margin: 0;
+      padding: 16px;
+      color: #222;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    .box {
+      background: white;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    }
+
+    h1, h2, h3, p {
+      margin-top: 0;
+    }
+
+    .menu-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .item {
+      border: 1px solid #eee;
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .price {
+      color: #ea580c;
+      font-weight: bold;
+    }
+
+    button {
+      background: #ea580c;
+      color: white;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .qty-btn {
+      padding: 6px 12px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .muted {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: #ffedd5;
+      color: #c2410c;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+      margin-right: 8px;
+      margin-top: 8px;
+    }
+
+    .wa-btn {
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    .notif {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(20px);
+      min-width: 220px;
+      max-width: 90%;
+      padding: 12px 18px;
+      border-radius: 12px;
+      color: #fff;
+      font-weight: bold;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+      z-index: 99999;
+    }
+
+    .notif.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .notif.success {
+      background: #16a34a;
+    }
+
+    .notif.warning {
+      background: #ea580c;
+    }
+
+    .notif.danger {
+      background: #dc2626;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="box">
+      <h1>Warung Mielogy 🍜</h1>
+      <p>Alamat: Kabun Percobaan, Matua Hilia, Matur</p>
+      <p>Jam buka: 10.00 - 22.00</p>
+      <span class="badge">Best seller: Bakso Mercon</span>
+    </div>
+
+    <div class="box">
+      <h2>Menu</h2>
+      <div id="menuList" class="menu-list"></div>
+    </div>
+
+    <div class="box">
+      <h2>Keranjang</h2>
+      <div id="cartList" class="muted">Belum ada pesanan</div>
+      <h3 id="totalText">Total: Rp0</h3>
+      <button class="wa-btn" onclick="pesanWA()">Pesan via WhatsApp</button>
+    </div>
+  </div>
+
+  <div id="notif" class="notif">Notifikasi</div>
+
+  <script>
+    const nomorWA = "6281260849411";
+
+    const menu = [
+      { id: 1, nama: "Bakso Mercon", harga: 20000 },
+      { id: 2, nama: "Bakso Rudal", harga: 25000 },
+      { id: 3, nama: "Bakso Beranak", harga: 25000 },
+      { id: 4, nama: "Bakso Urat", harga: 15000 },
+      { id: 5, nama: "Bakso Telur", harga: 15000 },
+      { id: 6, nama: "Mie Ayam Bakso", harga: 16000 }
+    ];
+
+    let cart = [];
+
+    function rupiah(angka) {
+      return new Intl.NumberFormat("id-ID", {
+        style: "currency",
+        currency: "IDR",
+        minimumFractionDigits: 0
+      }).format(angka);
+    }
+
+    function showNotif(pesan, tipe = "success") {
+      const notif = document.getElementById("notif");
+      notif.textContent = pesan;
+      notif.className = "notif " + tipe;
+
+      requestAnimationFrame(() => {
+        notif.classList.add("show");
+      });
+
+      clearTimeout(window.notifTimer);
+      window.notifTimer = setTimeout(() => {
+        notif.classList.remove("show");
+      }, 1800);
+    }
+
+    function tampilMenu() {
+      const el = document.getElementById("menuList");
+      el.innerHTML = menu.map(item => `
+        <div class="item">
+          <div class="top">
+            <div>
+              <h3>${item.nama}</h3>
+              <div class="price">${rupiah(item.harga)}</div>
+            </div>
+            <button onclick="tambah(${item.id})">Tambah</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function tambah(id) {
+      const item = menu.find(x => x.id === id);
+      const ada = cart.find(x => x.id === id);
+
+      if (ada) {
+        ada.qty += 1;
+      } else {
+        cart.push({ ...item, qty: 1 });
+      }
+
+      tampilCart();
+      showNotif(item.nama + " ditambahkan ke keranjang", "success");
+    }
+
+    function kurang(id) {
+      const item = cart.find(x => x.id === id);
+      if (!item) return;
+
+      if (item.qty > 1) {
+        item.qty -= 1;
+        tampilCart();
+        showNotif(item.nama + " dikurangi", "warning");
+      } else {
+        const namaItem = item.nama;
+        cart = cart.filter(x => x.id !== id);
+        tampilCart();
+        showNotif(namaItem + " dihapus dari keranjang", "danger");
+      }
+    }
+
+    function tampilCart() {
+      const cartEl = document.getElementById("cartList");
+      const totalEl = document.getElementById("totalText");
+
+      if (cart.length === 0) {
+        cartEl.innerHTML = "Belum ada pesanan";
+        totalEl.innerHTML = "Total: Rp0";
+        return;
+      }
+
+      let total = 0;
+
+      cartEl.innerHTML = cart.map(item => {
+        const subtotal = item.harga * item.qty;
+        total += subtotal;
+
+        return `
+          <div class="item">
+            <div class="top">
+              <div>
+                <h3>${item.nama}</h3>
+                <div class="muted">${rupiah(item.harga)} x ${item.qty}</div>
+                <div class="price">${rupiah(subtotal)}</div>
+              </div>
+            </div>
+            <div class="row">
+              <button class="qty-btn" onclick="kurang(${item.id})">-</button>
+              <span>${item.qty}</span>
+              <button class="qty-btn" onclick="tambah(${item.id})">+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      totalEl.innerHTML = "Total: " + rupiah(total);
+    }
+
+    function pesanWA() {
+      if (cart.length === 0) {
+        alert("Keranjang masih kosong!");
+        return;
+      }
+
+      const total = cart.reduce((sum, item) => sum + item.harga * item.qty, 0);
+
+      const detail = cart.map(item =>
+        `${item.nama} x${item.qty} = ${rupiah(item.harga * item.qty)}`
+      ).join("%0A");
+
+      const pesan = `Halo, saya ingin memesan:%0A%0A${detail}%0A%0ATotal: ${rupiah(total)}`;
+      window.open(`https://wa.me/${nomorWA}?text=${pesan}`, "_blank");
+    }
+
+    tampilMenu();
+    tampilCart();
+  </script>
+</body>
+</html>
